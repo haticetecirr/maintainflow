@@ -191,6 +191,7 @@ maintenance/
   templates/, static/    Arayüz (harici kütüphane gerektirmez, internetsiz çalışır)
   tests.py               Testler
 docs/ekran/              Ekran görüntüleri
+docs/SUNUM.md            Sunum metni ve demo akışı
 ```
 
 Teknolojiler: Python, Django 5.1, SQLite, Pillow (fotoğraf yükleme için).
