@@ -1,0 +1,19 @@
+{% extends "maintenance/base.html" %}
+{% block title %}Bildirimler{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Bildirimler</h1><p>Atamalar, planlı bakım hatırlatmaları ve onay bekleyen işler.</p></div></div>
+<div class="card" style="max-width:860px">
+  <ul class="list">
+    {% for n in items %}
+    <li>
+      <div class="stat-icon {% if n.is_read %}tone-blue{% else %}tone-red{% endif %}" style="width:34px;height:34px">{% include "maintenance/_icon.html" with name="bell" %}</div>
+      <div class="grow">
+        {% if n.work_order %}<a class="title" href="{% url 'workorder_detail' n.work_order_id %}">{{ n.message }}</a>{% else %}<div class="title">{{ n.message }}</div>{% endif %}
+        <div class="small muted">{{ n.created_at|date:"d.m.Y H:i" }}</div>
+      </div>
+      {% if not n.is_read %}<span class="badge plain tone-red">Yeni</span>{% endif %}
+    </li>
+    {% empty %}<li class="muted">Bildirim yok.</li>{% endfor %}
+  </ul>
+</div>
+{% endblock %}

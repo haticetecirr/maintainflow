@@ -1,0 +1,160 @@
+{% extends "maintenance/base.html" %}
+{% block title %}{{ wo.number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumb"><a href="{% url 'workorder_list' %}">İş emirleri</a> / {{ wo.number }}</div>
+    <h1>{{ wo.title }}</h1>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+      {% include "maintenance/_badges.html" with what="status" %}
+      {% include "maintenance/_badges.html" with what="priority" %}
+      <span class="badge plain k-{{ wo.kind }}">{{ wo.get_kind_display }}</span>
+      {% if wo.is_overdue %}<span class="badge plain tag-overdue">Gecikti</span>{% endif %}
+      {% if wo.reopen_count %}<span class="badge plain s-reopened">{{ wo.reopen_count }}× yeniden açıldı</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-main">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Talep</h2><span class="hint">{% if wo.reported_by %}{{ wo.reported_by }} · {% else %}Sistem (planlı bakım) · {% endif %}{{ wo.created_at|date:"d.m.Y H:i" }}</span></div>
+      <div class="card-body">
+        <div class="section-label">Açıklama</div>
+        <div class="text-block">{{ wo.description }}</div>
+        {% if wo.kind == "corrective" %}
+        <div class="section-label">Üretime etkisi</div>
+        <p style="margin:6px 0 16px"><span class="badge plain {% if wo.production_impact == 'stopped' %}p-1{% elif wo.production_impact == 'reduced' %}p-3{% else %}p-4{% endif %}">{{ wo.get_production_impact_display }}</span></p>
+        {% endif %}
+        {% if wo.photo %}<div class="section-label">Fotoğraf</div><a href="{{ wo.photo.url }}" target="_blank"><img class="photo" src="{{ wo.photo.url }}" alt="Arıza fotoğrafı" style="margin-top:8px;max-height:360px"></a>{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Teknisyen raporu</h2>{% if wo.completed_at %}<span class="hint">Tamamlanma: {{ wo.completed_at|date:"d.m.Y H:i" }}</span>{% endif %}</div>
+      <div class="card-body">
+        {% if report_form %}
+        <form method="post" action="{% url 'workorder_report' wo.pk %}">{% csrf_token %}
+          <div class="form-grid">
+            {% include "maintenance/_field.html" with field=report_form.findings full=True %}
+            {% include "maintenance/_field.html" with field=report_form.actions_taken full=True %}
+            {% include "maintenance/_field.html" with field=report_form.completion_notes full=True %}
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-light" name="action" value="save">Taslağı kaydet</button>
+            <button class="btn btn-green" name="action" value="complete">{% include "maintenance/_icon.html" with name="check" %} İşi tamamla</button>
+          </div>
+          <p class="small muted" style="text-align:right;margin:8px 0 0">Tamamlamak için üç alan da doldurulmalı.</p>
+        </form>
+        {% elif wo.findings or wo.actions_taken or wo.completion_notes %}
+          <div class="section-label">Muayene bulguları</div><div class="text-block">{{ wo.findings|default:"—" }}</div>
+          <div class="section-label">Yapılan işlemler</div><div class="text-block">{{ wo.actions_taken|default:"—" }}</div>
+          <div class="section-label">Tamamlama notu</div><div class="text-block" style="margin-bottom:0">{{ wo.completion_notes|default:"—" }}</div>
+        {% else %}
+          <p class="muted" style="margin:0">Teknisyen henüz rapor girmedi.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Kullanılan parçalar</h2></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Parça</th><th>Adet</th><th>Ekleyen</th><th>Zaman</th></tr></thead>
+        <tbody>
+        {% for p in parts %}<tr><td class="title">{{ p.name }}</td><td>{{ p.quantity }}</td><td>{{ p.added_by }}</td><td>{{ p.added_at|date:"d.m.Y H:i" }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="empty">Parça kullanılmadı.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+      {% if part_form %}
+      <form method="post" action="{% url 'workorder_add_part' wo.pk %}" class="card-body inline-form" style="border-top:1px solid var(--border)">{% csrf_token %}
+        {% include "maintenance/_field.html" with field=part_form.name %}
+        <div class="field" style="max-width:110px;min-width:90px"><label for="id_quantity">Adet</label>{{ part_form.quantity }}</div>
+        <button class="btn btn-light">{% include "maintenance/_icon.html" with name="plus" %} Ekle</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    {% if user.is_supervisor %}
+      {% if can_assign %}
+      <div class="card">
+        <div class="card-head"><h2>{% if wo.assigned_to and wo.status != "reopened" %}Yeniden ata / devret{% else %}İncele ve ata{% endif %}</h2></div>
+        <form method="post" action="{% url 'workorder_assign' wo.pk %}" class="card-body stack" style="gap:12px">{% csrf_token %}
+          {% include "maintenance/_field.html" with field=assign_form.technician %}
+          {% include "maintenance/_field.html" with field=assign_form.priority %}
+          {% include "maintenance/_field.html" with field=assign_form.due_date %}
+          {% include "maintenance/_field.html" with field=assign_form.note %}
+          <button class="btn btn-block">Teknisyen ata</button>
+        </form>
+      </div>
+      {% endif %}
+      {% if wo.is_active and wo.priority %}
+      <div class="card">
+        <div class="card-head"><h2>Önceliği değiştir</h2></div>
+        <form method="post" action="{% url 'workorder_priority' wo.pk %}" class="card-body stack" style="gap:12px">{% csrf_token %}
+          {% include "maintenance/_field.html" with field=priority_form.priority %}
+          {% include "maintenance/_field.html" with field=priority_form.note %}
+          <button class="btn btn-light btn-block">Güncelle</button>
+          <p class="small muted" style="margin:0">Hedef tarih yeni önceliğe göre yeniden hesaplanır. "Acil" onarımlarda makine Arızalı görünür.</p>
+        </form>
+      </div>
+      {% endif %}
+      {% if wo.status == "completed" or wo.status == "open" %}
+      <div class="card">
+        <div class="card-head"><h2>{% if wo.status == "open" %}Bildirimi reddet{% else %}Onayla ve kapat{% endif %}</h2></div>
+        <form method="post" action="{% url 'workorder_close' wo.pk %}" class="card-body stack" style="gap:12px">{% csrf_token %}
+          <div class="field"><label>{% if wo.status == "open" %}Gerekçe *{% else %}Not (isteğe bağlı){% endif %}</label><textarea name="note" rows="2" {% if wo.status == "open" %}required placeholder="Örn. mükerrer bildirim"{% endif %}></textarea></div>
+          <button class="btn {% if wo.status == 'open' %}btn-light{% else %}btn-green{% endif %} btn-block">{% include "maintenance/_icon.html" with name="check" %} {% if wo.status == "open" %}Kapat{% else %}Onayla ve kapat{% endif %}</button>
+        </form>
+      </div>
+      {% endif %}
+      {% if wo.status == "completed" or wo.status == "closed" %}
+      <div class="card">
+        <div class="card-head"><h2>Yeniden aç</h2></div>
+        <form method="post" action="{% url 'workorder_reopen' wo.pk %}" class="card-body stack" style="gap:12px">{% csrf_token %}
+          <div class="field"><label>Gerekçe *</label><textarea name="note" rows="2" required placeholder="Örn. arıza tekrarladı"></textarea></div>
+          <button class="btn btn-red btn-block">{% include "maintenance/_icon.html" with name="reopen" %} Yeniden aç</button>
+        </form>
+      </div>
+      {% endif %}
+    {% endif %}
+
+    {% if is_assignee and wo.status == "assigned" %}
+    <div class="card card-body">
+      <p style="margin:0 0 12px">Bu iş size atandı. Makinede çalışmaya başladığınızda işaretleyin.</p>
+      <form method="post" action="{% url 'workorder_start' wo.pk %}">{% csrf_token %}<button class="btn btn-block">{% include "maintenance/_icon.html" with name="play" %} Çalışmaya başla</button></form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h2>Bilgiler</h2></div>
+      <div class="card-body">
+        <dl class="info">
+          <dt>Ekipman</dt><dd><a href="{% url 'equipment_detail' wo.equipment_id %}">{{ wo.equipment.code }}</a> {% include "maintenance/_badges.html" with what="eq" eq=wo.equipment %}</dd>
+          <dt>Konum</dt><dd>{{ wo.equipment.location }}</dd>
+          <dt>Teknisyen</dt><dd>{{ wo.assigned_to|default:"Atanmadı" }}</dd>
+          <dt>Hedef tarih</dt><dd class="{% if wo.is_overdue %}text-red{% endif %}">{{ wo.due_date|date:"d.m.Y"|default:"—" }}</dd>
+          {% if wo.closed_at %}<dt>Kapanış</dt><dd>{{ wo.closed_at|date:"d.m.Y H:i" }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Durum geçmişi</h2><span class="hint">Değiştirilemez kayıt</span></div>
+      <div class="card-body">
+        <ul class="timeline">
+          {% for h in history %}
+          <li>
+            <span class="dot c-{{ h.to_status }}"></span>
+            <div>{% if h.from_status and h.from_status != h.to_status %}<span class="muted">{{ h.get_from_status_display }} →</span> {% endif %}<strong>{% if h.from_status == h.to_status %}Güncelleme{% else %}{{ h.get_to_status_display }}{% endif %}</strong></div>
+            <div class="when">{{ h.author_display }} · {{ h.changed_at|date:"d.m.Y H:i" }}</div>
+            {% if h.note %}<div class="note">{{ h.note }}</div>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

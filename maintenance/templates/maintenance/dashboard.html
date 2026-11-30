@@ -1,0 +1,83 @@
+{% extends "maintenance/base.html" %}
+{% block title %}Gösterge paneli{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Gösterge paneli</h1>
+    <p>Merhaba {{ user.first_name|default:user.username }}, {{ today|date:"j F Y, l" }} itibarıyla tesisin bakım durumu.</p>
+  </div>
+  {% if not user.is_technician %}<a class="btn" href="{% url 'report_fault' %}">{% include "maintenance/_icon.html" with name="alert" %} Arıza bildir</a>{% endif %}
+</div>
+
+{% if down_equipment %}
+<div class="banner danger">{% include "maintenance/_icon.html" with name="alert" %}
+  <div><strong>{{ down_equipment|length }} makine arızalı:</strong>
+  {% for eq in down_equipment %}<a href="{% url 'equipment_detail' eq.pk %}" style="color:inherit;text-decoration:underline">{{ eq.code }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+</div>
+{% endif %}
+
+<div class="stats">
+  <a href="{% url 'workorder_list' %}?scope=all&status=active" class="card stat row-link"><div class="stat-icon tone-blue">{% include "maintenance/_icon.html" with name="orders" %}</div><div><div class="value">{{ stats.active }}</div><div class="label">Açık iş emri</div></div></a>
+  <a href="{% url 'workorder_list' %}?scope=all&status=overdue" class="card stat row-link"><div class="stat-icon tone-red">{% include "maintenance/_icon.html" with name="clock" %}</div><div><div class="value">{{ stats.overdue }}</div><div class="label">Gecikmiş iş</div></div></a>
+  <a href="{% url 'equipment_list' %}?status=down" class="card stat row-link"><div class="stat-icon tone-amber">{% include "maintenance/_icon.html" with name="alert" %}</div><div><div class="value">{{ stats.down }}</div><div class="label">Arızalı makine</div></div></a>
+  <a href="{% url 'workorder_list' %}?scope=all&status=reopened" class="card stat row-link"><div class="stat-icon tone-violet">{% include "maintenance/_icon.html" with name="reopen" %}</div><div><div class="value">{{ stats.reopened }}</div><div class="label">Yeniden açılmış iş</div></div></a>
+</div>
+
+<div class="grid grid-main">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{{ my_title }}</h2><a class="small" href="{% url 'workorder_list' %}">Tümü →</a></div>
+      {% include "maintenance/_wo_table.html" with items=my_items %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Gecikmiş işler</h2><span class="hint">Hedef tarihi geçmiş, bitmemiş işler</span></div>
+      {% include "maintenance/_wo_table.html" with items=overdue %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Yarım kalan ve yeniden açılan işler</h2><span class="hint">Devam eden veya en az bir kez yeniden açılmış</span></div>
+      {% include "maintenance/_wo_table.html" with items=unfinished %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Makine durumu</h2><span class="hint">{{ equipment_total }} makine</span></div>
+      <div class="card-body">
+        <div class="stacked">{% for c in equipment_chart %}<span class="c-{{ c.key }}" style="width:{{ c.pct }}%;background:currentColor"></span>{% endfor %}</div>
+        <div class="legend">{% for c in equipment_chart %}<span class="c-{{ c.key }}"><i style="background:currentColor"></i><span style="color:var(--text)">{{ c.label }} <strong>{{ c.count }}</strong></span></span>{% endfor %}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>İş emirleri (kapanmamış)</h2></div>
+      <div class="card-body bars">
+        {% for c in status_chart %}
+        <div class="bar-row c-{{ c.key }}"><span style="color:var(--text)">{{ c.label }}</span><div class="bar-track"><div class="bar-fill" style="width:{{ c.pct }}%"></div></div><span class="n" style="color:var(--text)">{{ c.count }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Sık arıza yapan makineler</h2><span class="hint">Son 90 gün</span></div>
+      <ul class="list">
+        {% for eq in repeated %}
+        <li><div class="grow"><a class="title" href="{% url 'equipment_detail' eq.pk %}">{{ eq.code }} · {{ eq.name }}</a><div class="small muted">{{ eq.category }} · {{ eq.location }}{% if eq.reopens %} · {{ eq.reopens }} yeniden açılan iş{% endif %}</div></div>
+          <span class="badge plain tone-red">{{ eq.failures }} arıza</span></li>
+        {% empty %}<li class="muted">Tekrarlayan arıza yok.</li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Yaklaşan planlı bakımlar</h2><span class="hint">30 gün</span></div>
+      <ul class="list">
+        {% for eq in upcoming %}
+        <li>{% include "maintenance/_icon.html" with name="calendar" %}<div class="grow"><a class="title" href="{% url 'equipment_detail' eq.pk %}">{{ eq.code }} · {{ eq.name }}</a><div class="small muted">Her {{ eq.service_interval_days }} günde bir</div></div>
+          <span class="small {% if eq.next_service_date < today %}text-red{% endif %}">{{ eq.next_service_date|date:"d.m.Y" }}</span></li>
+        {% empty %}<li class="muted">Yaklaşan bakım yok.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "maintenance/base.html" %}
+{% block title %}{{ eq.code }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumb"><a href="{% url 'equipment_list' %}">Ekipmanlar</a> / {{ eq.code }}</div>
+    <h1>{{ eq.code }} · {{ eq.name }} &nbsp;{% include "maintenance/_badges.html" with what="eq" %}</h1>
+  </div>
+  <div style="display:flex;gap:10px">
+    {% if user.is_supervisor %}<a class="btn btn-light" href="{% url 'equipment_edit' eq.pk %}">{% include "maintenance/_icon.html" with name="edit" %} Düzenle</a>{% endif %}
+    {% if not user.is_technician %}<a class="btn" href="{% url 'report_fault' %}?equipment={{ eq.pk }}">{% include "maintenance/_icon.html" with name="alert" %} Arıza bildir</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid grid-main">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Açık iş emirleri</h2></div>
+      {% include "maintenance/_wo_table.html" with items=active_orders %}
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Onarım ve bakım geçmişi</h2><span class="hint">Tamamlanan ve kapatılan işler</span></div>
+      <ul class="list">
+        {% for wo in history %}
+        <li style="align-items:flex-start">
+          <div class="grow">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="title" href="{% url 'workorder_detail' wo.pk %}">{{ wo.number }} · {{ wo.title }}</a> <span class="badge plain k-{{ wo.kind }}">{{ wo.get_kind_display }}</span> {% include "maintenance/_badges.html" with what="status" %}</div>
+            <div class="small muted">{{ wo.completed_at|default:wo.created_at|date:"d.m.Y" }} · {{ wo.assigned_to|default:"Atanmadı" }}</div>
+            {% if wo.actions_taken %}<div class="small" style="margin-top:4px"><strong>Yapılan:</strong> {{ wo.actions_taken|truncatechars:160 }}</div>{% endif %}
+            {% if wo.parts.all %}<div class="small muted">Parçalar: {% for p in wo.parts.all %}{{ p.name }} ×{{ p.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+          </div>
+        </li>
+        {% empty %}<li class="muted">Henüz geçmiş kayıt yok.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Makine bilgileri</h2></div>
+    <div class="card-body">
+      <dl class="info">
+        <dt>Makine kodu</dt><dd>{{ eq.code }}</dd>
+        <dt>Kategori</dt><dd>{{ eq.category }}</dd>
+        <dt>Konum</dt><dd>{{ eq.location }}</dd>
+        <dt>Bakım aralığı</dt><dd>{{ eq.service_interval_days }} gün</dd>
+        <dt>Son bakım</dt><dd>{{ eq.last_service_date|date:"d.m.Y"|default:"—" }}</dd>
+        <dt>Sonraki bakım</dt><dd class="{% if eq.next_service_date and eq.next_service_date < today %}text-red{% endif %}">{{ eq.next_service_date|date:"d.m.Y"|default:"—" }}</dd>
+        <dt>Toplam arıza</dt><dd>{{ failure_count }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

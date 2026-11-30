@@ -1,0 +1,19 @@
+{% extends "maintenance/base.html" %}
+{% block title %}{% if eq %}{{ eq.code }} düzenle{% else %}Ekipman ekle{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <div class="crumb"><a href="{% url 'equipment_list' %}">Ekipmanlar</a> / {% if eq %}{{ eq.code }}{% else %}Yeni{% endif %}</div>
+  <h1>{% if eq %}{{ eq.code }} düzenle{% else %}Yeni ekipman{% endif %}</h1>
+  <p>Makine durumu açık iş emirlerinden otomatik hesaplanır, buradan değiştirilmez.</p>
+</div></div>
+<form method="post" class="card card-body" style="max-width:820px">{% csrf_token %}
+  {% for e in form.non_field_errors %}<div class="alert alert-error">{{ e }}</div>{% endfor %}
+  <div class="form-grid">
+    {% for field in form %}{% include "maintenance/_field.html" %}{% endfor %}
+  </div>
+  <div class="form-actions">
+    <a class="btn btn-light" href="{% if eq %}{% url 'equipment_detail' eq.pk %}{% else %}{% url 'equipment_list' %}{% endif %}">Vazgeç</a>
+    <button class="btn">{% include "maintenance/_icon.html" with name="check" %} Kaydet</button>
+  </div>
+</form>
+{% endblock %}

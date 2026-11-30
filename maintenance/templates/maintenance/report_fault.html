@@ -1,0 +1,21 @@
+{% extends "maintenance/base.html" %}
+{% block title %}Arıza bildir{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Arıza bildir</h1>
+  <p>Bildirim süpervizöre iletilir. Üretimi durduran arızalarda makine hemen "Arızalı" olarak işaretlenir.</p>
+</div></div>
+<form method="post" enctype="multipart/form-data" class="card card-body" style="max-width:820px">{% csrf_token %}
+  <div class="form-grid">
+    {% include "maintenance/_field.html" with field=form.equipment %}
+    {% include "maintenance/_field.html" with field=form.title %}
+    {% include "maintenance/_field.html" with field=form.description full=True %}
+    {% include "maintenance/_field.html" with field=form.production_impact full=True radio=True %}
+    {% include "maintenance/_field.html" with field=form.photo full=True %}
+  </div>
+  <div class="form-actions">
+    <a class="btn btn-light" href="{% url 'dashboard' %}">Vazgeç</a>
+    <button class="btn">{% include "maintenance/_icon.html" with name="check" %} Bildirimi gönder</button>
+  </div>
+</form>
+{% endblock %}

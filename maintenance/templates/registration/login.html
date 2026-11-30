@@ -1,0 +1,36 @@
+{% extends "maintenance/base.html" %}
+{% block title %}Giriş{% endblock %}
+{% block body %}
+<div class="auth">
+  <div class="auth-side">
+    <div class="brand" style="padding:0"><span class="brand-mark">{% include "maintenance/_icon.html" with name="wrench" %}</span> MaintainFlow</div>
+    <div>
+      <h1>Ekipman bakımı ve iş emirleri tek yerde.</h1>
+      <ul>
+        <li>Arızaları fotoğrafla bildirin, üretime etkisini kaydedin</li>
+        <li>İş emirlerini önceliklendirin ve teknisyen atayın</li>
+        <li>Planlı bakımlar zamanında otomatik oluşturulsun</li>
+        <li>Her durum değişikliği kim ve ne zaman bilgisiyle saklansın</li>
+      </ul>
+    </div>
+    <div class="small">Tek tesis bakım yönetim sistemi</div>
+  </div>
+  <div class="auth-form">
+    <div class="card">
+      <h1>Giriş yap</h1>
+      <p class="muted" style="margin:6px 0 20px">Hesabınızla oturum açın.</p>
+      {% if form.errors %}<div class="alert alert-error" style="margin-bottom:14px">Kullanıcı adı veya şifre hatalı.</div>{% endif %}
+      <form method="post">{% csrf_token %}
+        <div class="stack" style="gap:14px">
+          <div class="field"><label for="id_username">Kullanıcı adı</label>{{ form.username }}</div>
+          <div class="field"><label for="id_password">Şifre</label>{{ form.password }}</div>
+          <input type="hidden" name="next" value="{{ next }}">
+          <button class="btn btn-block">Giriş yap</button>
+        </div>
+      </form>
+      <div class="demo-users">Demo hesaplar (şifre <code>demo1234</code>):<br>
+        <code>supervizor</code> · <code>teknisyen1</code> · <code>teknisyen2</code> · <code>operator1</code> · <code>operator2</code></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

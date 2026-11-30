@@ -1,0 +1,6 @@
+<div class="field{% if full %} full{% endif %}{% if radio %} radio-cards{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-red">*</span>{% endif %}</label>
+  {{ field }}
+  {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+  {% for e in field.errors %}<div class="error">{{ e }}</div>{% endfor %}
+</div>

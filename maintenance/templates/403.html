@@ -1,0 +1,9 @@
+{% extends "maintenance/base.html" %}
+{% block title %}Yetkisiz{% endblock %}
+{% block content %}
+<div class="card card-body" style="max-width:520px">
+  <h1>Bu işlem için yetkiniz yok</h1>
+  <p class="muted">Rolünüz ({{ user.get_role_display }}) bu sayfayı veya işlemi kullanamaz.</p>
+  <a class="btn btn-light" href="{% url 'dashboard' %}">Gösterge paneline dön</a>
+</div>
+{% endblock %}
