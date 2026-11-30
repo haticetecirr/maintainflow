@@ -21,6 +21,13 @@ class FaultReportForm(forms.ModelForm):
             "production_impact": forms.RadioSelect,
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["equipment"].empty_label = "Makine seçin"
+        self.fields["equipment"].queryset = Equipment.objects.order_by("code")
+        self.fields["photo"].help_text = f"İsteğe bağlı. JPG/PNG, en fazla {settings.MAX_PHOTO_MB} MB."
+        self.fields["photo"].widget.attrs["accept"] = "image/*"
+
     def clean_photo(self):
         photo = self.cleaned_data.get("photo")
         if photo and photo.size > settings.MAX_PHOTO_MB * 1024 * 1024:

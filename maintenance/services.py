@@ -55,6 +55,7 @@ def _record(work_order, from_status, to_status, user, note=""):
         from_status=from_status,
         to_status=to_status,
         changed_by=user,
+        changed_at=timezone.now(),
         note=note,
     )
 
@@ -146,11 +147,16 @@ def assign(user, work_order, technician, priority, due_date=None, note=""):
     priority = WorkOrder.Priority(int(priority))
 
     previous_tech = wo.assigned_to
+    # Yeniden açılan işin hedef tarihi yeniden açılma gününden itibaren hesaplanır.
+    start = timezone.localdate() if wo.status == S.REOPENED else timezone.localtime(wo.created_at).date()
+    reopened = wo.status == S.REOPENED
     _move(wo, S.ASSIGNED, user, note or f"{technician} atandı, öncelik: {priority.label}.")
     if due_date:
         wo.due_date = due_date
-    elif wo.kind == WorkOrder.Kind.CORRECTIVE and (wo.priority != priority or wo.due_date is None):
-        wo.due_date = due_date_for(priority, timezone.localtime(wo.created_at).date())
+    elif wo.kind == WorkOrder.Kind.CORRECTIVE and (
+        reopened or wo.priority != priority or wo.due_date is None
+    ):
+        wo.due_date = due_date_for(priority, start)
     wo.priority = priority
     wo.assigned_to = technician
     wo.save()

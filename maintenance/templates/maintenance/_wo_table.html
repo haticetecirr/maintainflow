@@ -1,19 +1,19 @@
 <div class="table-wrap">
 <table>
-  <thead><tr><th>İş emri</th><th>Ekipman</th><th>Tür</th><th>Öncelik</th><th>Durum</th><th>Teknisyen</th><th>Hedef</th></tr></thead>
+  <thead><tr><th>İş emri</th><th>Ekipman</th>{% if not compact %}<th>Tür</th>{% endif %}<th>Öncelik</th><th>Durum</th>{% if not compact %}<th>Teknisyen</th>{% endif %}<th>Hedef</th></tr></thead>
   <tbody>
   {% for wo in items %}
     <tr>
-      <td><a class="row-link" href="{% url 'workorder_detail' wo.pk %}"><div class="title">{{ wo.title }}</div><div class="sub">{{ wo.number }} · {{ wo.created_at|date:"d.m.Y H:i" }}{% if wo.reopen_count %} · <span class="text-red">{{ wo.reopen_count }}× yeniden açıldı</span>{% endif %}</div></a></td>
+      <td><a class="row-link" href="{% url 'workorder_detail' wo.pk %}"><div class="title">{{ wo.title }}</div><div class="sub">{{ wo.number }}{% if compact %} · {{ wo.get_kind_display }}{% if wo.assigned_to %} · {{ wo.assigned_to }}{% endif %}{% else %} · {{ wo.created_at|date:"d.m.Y H:i" }}{% endif %}{% if wo.reopen_count %} · <span class="text-red">{{ wo.reopen_count }}× yeniden açıldı</span>{% endif %}</div></a></td>
       <td><a href="{% url 'equipment_detail' wo.equipment_id %}">{{ wo.equipment.code }}</a><div class="sub">{{ wo.equipment.name }}</div></td>
-      <td><span class="badge plain k-{{ wo.kind }}">{{ wo.get_kind_display }}</span></td>
+      {% if not compact %}<td><span class="badge plain k-{{ wo.kind }}">{{ wo.get_kind_display }}</span></td>{% endif %}
       <td>{% include "maintenance/_badges.html" with what="priority" %}</td>
       <td>{% include "maintenance/_badges.html" with what="status" %}</td>
-      <td>{{ wo.assigned_to|default:"—" }}</td>
-      <td>{% if wo.due_date %}<span class="{% if wo.is_overdue %}text-red{% endif %}">{{ wo.due_date|date:"d.m.Y" }}</span>{% if wo.is_overdue %}<div class="sub text-red">Gecikti</div>{% endif %}{% else %}—{% endif %}</td>
+      {% if not compact %}<td>{{ wo.assigned_to|default:"—" }}</td>{% endif %}
+      <td style="white-space:nowrap">{% if wo.due_date %}<span class="{% if wo.is_overdue %}text-red{% endif %}">{{ wo.due_date|date:"d.m.Y" }}</span>{% if wo.is_overdue %}<div class="sub text-red">Gecikti</div>{% endif %}{% else %}—{% endif %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="7" class="empty">Kayıt bulunamadı.</td></tr>
+    <tr><td colspan="{% if compact %}5{% else %}7{% endif %}" class="empty">Kayıt bulunamadı.</td></tr>
   {% endfor %}
   </tbody>
 </table>

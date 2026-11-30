@@ -1,11 +1,14 @@
-from io import StringIO
+import tempfile
+from io import BytesIO, StringIO
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from . import services
 from .models import Category, Equipment, Notification, StatusChange, User, WorkOrder
@@ -95,6 +98,7 @@ class WorkflowTests(BaseTestCase):
         self.assertIsNone(wo.closed_at)
         wo = services.assign(self.sup, wo, self.tech, P.HIGH)
         self.assertEqual(wo.status, S.ASSIGNED)
+        self.assertEqual(wo.due_date, timezone.localdate() + timedelta(days=3))
 
     def test_open_report_can_be_rejected_only_with_reason(self):
         wo = self.report()
@@ -240,6 +244,20 @@ class ViewTests(BaseTestCase):
         self.eq.refresh_from_db()
         self.assertEqual(self.eq.status, Equipment.Status.DOWN)
 
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+    def test_fault_report_with_photo(self):
+        buf = BytesIO()
+        Image.new("RGB", (4, 4), "red").save(buf, "PNG")
+        photo = SimpleUploadedFile("ariza.png", buf.getvalue(), content_type="image/png")
+        self.client.force_login(self.operator)
+        self.client.post(reverse("report_fault"), {
+            "equipment": self.eq.pk, "title": "Kırık kapak", "description": "Koruma kapağı kırık",
+            "production_impact": Impact.NONE, "photo": photo,
+        })
+        wo = WorkOrder.objects.get()
+        self.assertTrue(wo.photo.name.endswith(".png"))
+        self.assertContains(self.client.get(reverse("workorder_detail", args=[wo.pk])), wo.photo.url)
+
     def test_operator_cannot_assign_or_manage_equipment(self):
         wo = self.report()
         self.client.force_login(self.operator)
@@ -255,3 +273,15 @@ class ViewTests(BaseTestCase):
                          {"technician": self.tech.pk, "priority": P.HIGH})
         wo.refresh_from_db()
         self.assertEqual((wo.status, wo.assigned_to), (S.ASSIGNED, self.tech))
+
+
+class SeedDemoTests(TestCase):
+    def test_seed_demo_builds_consistent_data(self):
+        call_command("seed_demo", stdout=StringIO())
+        self.assertEqual(User.objects.filter(role=User.Role.SUPERVISOR).count(), 1)
+        self.assertEqual(Equipment.objects.get(code="CNC-01").status, Equipment.Status.DOWN)
+        self.assertTrue(WorkOrder.objects.filter(reopen_count__gt=0).exists())
+        self.assertTrue(services.overdue_work_orders().exists())
+        self.assertTrue(services.repeated_failures().exists())
+        for eq in Equipment.objects.all():
+            self.assertEqual(services.refresh_equipment_status(eq), eq.status)

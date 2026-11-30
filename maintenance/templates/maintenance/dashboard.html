@@ -27,17 +27,17 @@
   <div class="stack">
     <div class="card">
       <div class="card-head"><h2>{{ my_title }}</h2><a class="small" href="{% url 'workorder_list' %}">Tümü →</a></div>
-      {% include "maintenance/_wo_table.html" with items=my_items %}
+      {% include "maintenance/_wo_table.html" with items=my_items compact=True %}
     </div>
 
     <div class="card">
       <div class="card-head"><h2>Gecikmiş işler</h2><span class="hint">Hedef tarihi geçmiş, bitmemiş işler</span></div>
-      {% include "maintenance/_wo_table.html" with items=overdue %}
+      {% include "maintenance/_wo_table.html" with items=overdue compact=True %}
     </div>
 
     <div class="card">
       <div class="card-head"><h2>Yarım kalan ve yeniden açılan işler</h2><span class="hint">Devam eden veya en az bir kez yeniden açılmış</span></div>
-      {% include "maintenance/_wo_table.html" with items=unfinished %}
+      {% include "maintenance/_wo_table.html" with items=unfinished compact=True %}
     </div>
   </div>
 
