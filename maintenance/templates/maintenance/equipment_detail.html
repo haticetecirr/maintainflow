@@ -16,7 +16,7 @@
   <div class="stack">
     <div class="card">
       <div class="card-head"><h2>Açık iş emirleri</h2></div>
-      {% include "maintenance/_wo_table.html" with items=active_orders %}
+      {% include "maintenance/_wo_table.html" with items=active_orders compact=True %}
     </div>
     <div class="card">
       <div class="card-head"><h2>Onarım ve bakım geçmişi</h2><span class="hint">Tamamlanan ve kapatılan işler</span></div>
