@@ -1,45 +1,14 @@
-import tempfile
-from io import BytesIO, StringIO
+"""Birim testleri: services.py iş kuralları (durum geçişleri, roller, makine durumu,
+planlı bakım, panel sorguları). View katmanı kullanılmaz; servis fonksiyonları doğrudan çağrılır."""
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.management import call_command
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
-from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
 
-from . import services
-from .models import Category, Equipment, Notification, StatusChange, User, WorkOrder
+from maintenance import services
+from maintenance.models import Equipment, Notification, StatusChange, WorkOrder
 
-S = WorkOrder.Status
-P = WorkOrder.Priority
-Impact = WorkOrder.Impact
-
-
-class BaseTestCase(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        cls.operator = User.objects.create_user("op", password="x", role=User.Role.OPERATOR)
-        cls.tech = User.objects.create_user("tech", password="x", role=User.Role.TECHNICIAN)
-        cls.tech2 = User.objects.create_user("tech2", password="x", role=User.Role.TECHNICIAN)
-        cls.sup = User.objects.create_user("sup", password="x", role=User.Role.SUPERVISOR)
-        cls.category = Category.objects.create(name="CNC")
-
-    def setUp(self):
-        self.eq = Equipment.objects.create(
-            code="CNC-01", name="Torna", category=self.category, location="Hol A",
-            service_interval_days=30, last_service_date=timezone.localdate(),
-        )
-
-    def report(self, impact=Impact.REDUCED):
-        return services.report_fault(self.operator, self.eq, "Ses var", "Rulman sesi", impact)
-
-    def full_cycle_to_completed(self, wo):
-        wo = services.assign(self.sup, wo, self.tech, P.HIGH)
-        wo = services.start_work(self.tech, wo)
-        return services.complete(self.tech, wo, "Rulman aşınmış", "Rulman değişti", "Test edildi")
+from .base import BaseTestCase, Impact, P, S
 
 
 class WorkflowTests(BaseTestCase):
@@ -201,10 +170,6 @@ class PlannedMaintenanceTests(BaseTestCase):
         self.assertEqual(self.eq.last_service_date, today)
         self.assertEqual(self.eq.next_service_date, today + timedelta(days=30))
 
-    def test_management_command(self):
-        Equipment.objects.filter(pk=self.eq.pk).update(next_service_date=timezone.localdate())
-        call_command("generate_maintenance", stdout=StringIO())
-        self.assertEqual(self.eq.work_orders.filter(kind=WorkOrder.Kind.PREVENTIVE).count(), 1)
 
 
 class DashboardQueryTests(BaseTestCase):
@@ -218,70 +183,101 @@ class DashboardQueryTests(BaseTestCase):
         self.assertEqual((eq, eq.failures), (self.eq, 2))
 
 
-class ViewTests(BaseTestCase):
-    def test_login_required(self):
-        resp = self.client.get(reverse("dashboard"))
-        self.assertEqual(resp.status_code, 302)
+class ServiceErrorScenarioTests(BaseTestCase):
+    """Geçersiz girişler ve sınır durumları."""
 
-    def test_pages_render_for_each_role(self):
-        wo = self.report()
-        for user in (self.operator, self.tech, self.sup):
-            self.client.force_login(user)
-            for name, args in [("dashboard", []), ("equipment_list", []),
-                               ("equipment_detail", [self.eq.pk]), ("workorder_list", []),
-                               ("workorder_detail", [wo.pk]), ("notifications", [])]:
-                resp = self.client.get(reverse(name, args=args))
-                self.assertEqual(resp.status_code, 200, f"{user} {name}")
+    def test_priority_of_finished_work_cannot_change(self):
+        wo = services.close(self.sup, self.full_cycle_to_completed(self.report()))
+        with self.assertRaises(services.TransitionError):
+            services.change_priority(self.sup, wo, P.URGENT)
 
-    def test_operator_reports_fault_via_form(self):
-        self.client.force_login(self.operator)
-        resp = self.client.post(reverse("report_fault"), {
-            "equipment": self.eq.pk, "title": "Yağ kaçağı", "description": "Alttan yağ damlıyor",
-            "production_impact": Impact.STOPPED,
-        })
-        wo = WorkOrder.objects.get()
-        self.assertRedirects(resp, reverse("workorder_detail", args=[wo.pk]))
+    def test_same_priority_is_a_no_op(self):
+        wo = services.assign(self.sup, self.report(), self.tech, P.LOW)
+        before = wo.history.count()
+        services.change_priority(self.sup, wo, P.LOW)
+        self.assertEqual(wo.history.count(), before)
+
+    def test_inactive_technician_cannot_be_assigned(self):
+        self.tech2.is_active = False
+        self.tech2.save()
+        with self.assertRaises(services.TransitionError):
+            services.assign(self.sup, self.report(), self.tech2, P.LOW)
+
+    def test_part_quantity_must_be_positive(self):
+        wo = services.start_work(self.tech, services.assign(self.sup, self.report(), self.tech, P.LOW))
+        with self.assertRaises(services.TransitionError):
+            services.add_part(self.tech, wo, "Rulman", 0)
+        self.assertFalse(wo.parts.exists())
+
+    def test_report_draft_only_while_in_progress(self):
+        wo = services.assign(self.sup, self.report(), self.tech, P.LOW)
+        with self.assertRaises(services.TransitionError):
+            services.save_report(self.tech, wo, "a", "b")
+
+    def test_failed_action_leaves_no_history(self):
+        wo = services.assign(self.sup, self.report(), self.tech, P.LOW)
+        before = StatusChange.objects.count()
+        with self.assertRaises(services.TransitionError):
+            services.close(self.sup, wo)
+        self.assertEqual(StatusChange.objects.count(), before)
+
+
+class PlannedMaintenanceCycleTests(BaseTestCase):
+    def test_new_task_only_after_previous_one_is_finished(self):
+        due = self.eq.next_service_date
+        pm = services.generate_due_maintenance(today=due)[0]
+        self.assertEqual(services.generate_due_maintenance(today=due), [])
+        services.close(self.sup, self.full_cycle_to_completed(pm))
+        self.eq.refresh_from_db()
+        # Bakım yapıldı, bir sonraki tarih ileride: yeni görev açılmaz...
+        self.assertEqual(services.generate_due_maintenance(today=timezone.localdate()), [])
+        # ...tarihi yaklaşınca açılır.
+        self.assertEqual(len(services.generate_due_maintenance(today=self.eq.next_service_date)), 1)
+
+    def test_open_repair_does_not_block_planned_maintenance(self):
+        self.report(Impact.STOPPED)
+        created = services.generate_due_maintenance(today=self.eq.next_service_date)
+        self.assertEqual(len(created), 1)
         self.eq.refresh_from_db()
         self.assertEqual(self.eq.status, Equipment.Status.DOWN)
 
-    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
-    def test_fault_report_with_photo(self):
-        buf = BytesIO()
-        Image.new("RGB", (4, 4), "red").save(buf, "PNG")
-        photo = SimpleUploadedFile("ariza.png", buf.getvalue(), content_type="image/png")
-        self.client.force_login(self.operator)
-        self.client.post(reverse("report_fault"), {
-            "equipment": self.eq.pk, "title": "Kırık kapak", "description": "Koruma kapağı kırık",
-            "production_impact": Impact.NONE, "photo": photo,
-        })
-        wo = WorkOrder.objects.get()
-        self.assertTrue(wo.photo.name.endswith(".png"))
-        self.assertContains(self.client.get(reverse("workorder_detail", args=[wo.pk])), wo.photo.url)
 
-    def test_operator_cannot_assign_or_manage_equipment(self):
+class NotificationObserverTests(BaseTestCase):
+    """Observer: servisler olay yayınlar, notifications.py bildirimi üretir."""
+
+    def messages_for(self, user):
+        return list(Notification.objects.filter(user=user).values_list("message", flat=True))
+
+    def test_each_event_notifies_the_right_people(self):
+        wo = self.report(Impact.STOPPED)
+        self.assertIn("Yeni arıza bildirimi: CNC-01 - Ses var", self.messages_for(self.sup))
+        services.assign(self.sup, wo, self.tech, P.HIGH)
+        self.assertIn(f"Size iş atandı: {wo.number} CNC-01 (Yüksek)", self.messages_for(self.tech))
+        services.change_priority(self.sup, wo, P.URGENT)
+        self.assertIn(f"{wo.number} önceliği Acil oldu.", self.messages_for(self.tech))
+        services.complete(self.tech, services.start_work(self.tech, wo), "a", "b", "c")
+        self.assertIn(f"{wo.number} tamamlandı, onayınızı bekliyor.", self.messages_for(self.sup))
+        services.reopen(self.sup, wo, "Tekrarladı")
+        self.assertIn(f"{wo.number} yeniden açıldı: Tekrarladı", self.messages_for(self.tech))
+        self.assertEqual(self.messages_for(self.operator), [])
+
+    def test_additional_observer_receives_events_without_service_changes(self):
+        from maintenance.events import work_order_event
+
+        received = []
+
+        def listener(sender, event, work_order, actor=None, **extra):
+            received.append((event, work_order.pk, actor))
+
+        work_order_event.connect(listener)
+        self.addCleanup(work_order_event.disconnect, listener)
         wo = self.report()
-        self.client.force_login(self.operator)
-        resp = self.client.post(reverse("workorder_assign", args=[wo.pk]),
-                                {"technician": self.tech.pk, "priority": P.HIGH})
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(self.client.get(reverse("equipment_create")).status_code, 403)
+        services.assign(self.sup, wo, self.tech, P.LOW)
+        self.assertEqual(received, [("reported", wo.pk, self.operator), ("assigned", wo.pk, self.sup)])
 
-    def test_supervisor_assigns_via_form(self):
-        wo = self.report()
-        self.client.force_login(self.sup)
-        self.client.post(reverse("workorder_assign", args=[wo.pk]),
-                         {"technician": self.tech.pk, "priority": P.HIGH})
-        wo.refresh_from_db()
-        self.assertEqual((wo.status, wo.assigned_to), (S.ASSIGNED, self.tech))
-
-
-class SeedDemoTests(TestCase):
-    def test_seed_demo_builds_consistent_data(self):
-        call_command("seed_demo", stdout=StringIO())
-        self.assertEqual(User.objects.filter(role=User.Role.SUPERVISOR).count(), 1)
-        self.assertEqual(Equipment.objects.get(code="CNC-01").status, Equipment.Status.DOWN)
-        self.assertTrue(WorkOrder.objects.filter(reopen_count__gt=0).exists())
-        self.assertTrue(services.overdue_work_orders().exists())
-        self.assertTrue(services.repeated_failures().exists())
-        for eq in Equipment.objects.all():
-            self.assertEqual(services.refresh_equipment_status(eq), eq.status)
+    def test_system_event_has_no_actor(self):
+        pm = services.generate_due_maintenance(today=self.eq.next_service_date)[0]
+        self.assertTrue(
+            Notification.objects.filter(user=self.sup, work_order=pm,
+                                        message__startswith="Planlı bakım hatırlatması").exists()
+        )
