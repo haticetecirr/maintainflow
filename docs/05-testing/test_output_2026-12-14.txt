@@ -1,0 +1,99 @@
+Found 64 test(s).
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+Operations to perform:
+  Synchronize unmigrated apps: messages, staticfiles
+  Apply all migrations: admin, auth, contenttypes, maintenance, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying maintenance.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying sessions.0001_initial... OK
+System check identified no issues (0 silenced).
+test_management_command (maintenance.tests.test_commands.GenerateMaintenanceCommandTests.test_management_command) ... ok
+test_seed_demo_builds_consistent_data (maintenance.tests.test_commands.SeedDemoTests.test_seed_demo_builds_consistent_data) ... ok
+test_seed_demo_refuses_non_empty_database (maintenance.tests.test_commands.SeedDemoTests.test_seed_demo_refuses_non_empty_database) ... ok
+test_duplicate_code_is_rejected (maintenance.tests.test_forms.EquipmentFormTests.test_duplicate_code_is_rejected) ... ok
+test_interval_must_be_at_least_one_day (maintenance.tests.test_forms.EquipmentFormTests.test_interval_must_be_at_least_one_day) ... ok
+test_next_service_date_is_calculated (maintenance.tests.test_forms.EquipmentFormTests.test_next_service_date_is_calculated) ... ok
+test_extension_must_match_content (maintenance.tests.test_forms.FaultReportPhotoTests.test_extension_must_match_content) ... ok
+test_jpeg_and_png_are_accepted (maintenance.tests.test_forms.FaultReportPhotoTests.test_jpeg_and_png_are_accepted) ... ok
+test_non_image_content_is_rejected (maintenance.tests.test_forms.FaultReportPhotoTests.test_non_image_content_is_rejected) ... ok
+test_other_image_formats_are_rejected (maintenance.tests.test_forms.FaultReportPhotoTests.test_other_image_formats_are_rejected) ... ok
+test_photo_is_optional (maintenance.tests.test_forms.FaultReportPhotoTests.test_photo_is_optional) ... ok
+test_required_fields (maintenance.tests.test_forms.FaultReportPhotoTests.test_required_fields) ... ok
+test_too_large_photo_is_rejected (maintenance.tests.test_forms.FaultReportPhotoTests.test_too_large_photo_is_rejected) ... ok
+test_quantity_must_be_positive (maintenance.tests.test_forms.PartFormTests.test_quantity_must_be_positive) ... ok
+test_overdue_and_repeated_failures (maintenance.tests.test_services.DashboardQueryTests.test_overdue_and_repeated_failures) ... ok
+test_priority_change_updates_status_and_due_date (maintenance.tests.test_services.EquipmentConsistencyTests.test_priority_change_updates_status_and_due_date) ... ok
+test_production_stop_marks_equipment_down_until_completed (maintenance.tests.test_services.EquipmentConsistencyTests.test_production_stop_marks_equipment_down_until_completed) ... ok
+test_reopen_of_urgent_repair_marks_equipment_down_again (maintenance.tests.test_services.EquipmentConsistencyTests.test_reopen_of_urgent_repair_marks_equipment_down_again) ... ok
+test_urgent_repair_wins_over_planned_maintenance (maintenance.tests.test_services.EquipmentConsistencyTests.test_urgent_repair_wins_over_planned_maintenance) ... ok
+test_work_in_progress_marks_under_maintenance (maintenance.tests.test_services.EquipmentConsistencyTests.test_work_in_progress_marks_under_maintenance) ... ok
+test_additional_observer_receives_events_without_service_changes (maintenance.tests.test_services.NotificationObserverTests.test_additional_observer_receives_events_without_service_changes) ... ok
+test_each_event_notifies_the_right_people (maintenance.tests.test_services.NotificationObserverTests.test_each_event_notifies_the_right_people) ... ok
+test_system_event_has_no_actor (maintenance.tests.test_services.NotificationObserverTests.test_system_event_has_no_actor) ... ok
+test_new_task_only_after_previous_one_is_finished (maintenance.tests.test_services.PlannedMaintenanceCycleTests.test_new_task_only_after_previous_one_is_finished) ... ok
+test_open_repair_does_not_block_planned_maintenance (maintenance.tests.test_services.PlannedMaintenanceCycleTests.test_open_repair_does_not_block_planned_maintenance) ... ok
+test_completion_schedules_next_service (maintenance.tests.test_services.PlannedMaintenanceTests.test_completion_schedules_next_service) ... ok
+test_generates_task_and_reminder_once (maintenance.tests.test_services.PlannedMaintenanceTests.test_generates_task_and_reminder_once) ... ok
+test_not_generated_too_early (maintenance.tests.test_services.PlannedMaintenanceTests.test_not_generated_too_early) ... ok
+test_failed_action_leaves_no_history (maintenance.tests.test_services.ServiceErrorScenarioTests.test_failed_action_leaves_no_history) ... ok
+test_inactive_technician_cannot_be_assigned (maintenance.tests.test_services.ServiceErrorScenarioTests.test_inactive_technician_cannot_be_assigned) ... ok
+test_part_quantity_must_be_positive (maintenance.tests.test_services.ServiceErrorScenarioTests.test_part_quantity_must_be_positive) ... ok
+test_priority_of_finished_work_cannot_change (maintenance.tests.test_services.ServiceErrorScenarioTests.test_priority_of_finished_work_cannot_change) ... ok
+test_report_draft_only_while_in_progress (maintenance.tests.test_services.ServiceErrorScenarioTests.test_report_draft_only_while_in_progress) ... ok
+test_same_priority_is_a_no_op (maintenance.tests.test_services.ServiceErrorScenarioTests.test_same_priority_is_a_no_op) ... ok
+test_completion_requires_report_fields (maintenance.tests.test_services.WorkflowTests.test_completion_requires_report_fields) ... ok
+test_full_lifecycle_records_history_with_author (maintenance.tests.test_services.WorkflowTests.test_full_lifecycle_records_history_with_author) ... ok
+test_history_is_immutable (maintenance.tests.test_services.WorkflowTests.test_history_is_immutable) ... ok
+test_invalid_transitions_are_rejected (maintenance.tests.test_services.WorkflowTests.test_invalid_transitions_are_rejected) ... ok
+test_only_technicians_can_be_assigned (maintenance.tests.test_services.WorkflowTests.test_only_technicians_can_be_assigned) ... ok
+test_open_report_can_be_rejected_only_with_reason (maintenance.tests.test_services.WorkflowTests.test_open_report_can_be_rejected_only_with_reason) ... ok
+test_parts_only_while_in_progress (maintenance.tests.test_services.WorkflowTests.test_parts_only_while_in_progress) ... ok
+test_reassign_in_progress_hands_over (maintenance.tests.test_services.WorkflowTests.test_reassign_in_progress_hands_over) ... ok
+test_reopen_requires_note_and_is_counted (maintenance.tests.test_services.WorkflowTests.test_reopen_requires_note_and_is_counted) ... ok
+test_role_permissions (maintenance.tests.test_services.WorkflowTests.test_role_permissions) ... ok
+test_actions_require_post (maintenance.tests.test_views.AuthorizationViewTests.test_actions_require_post) ... ok
+test_anonymous_post_redirects_to_login (maintenance.tests.test_views.AuthorizationViewTests.test_anonymous_post_redirects_to_login) ... ok
+test_csrf_token_is_required (maintenance.tests.test_views.AuthorizationViewTests.test_csrf_token_is_required) ... ok
+test_role_matrix_for_actions (maintenance.tests.test_views.AuthorizationViewTests.test_role_matrix_for_actions) ... ok
+test_technician_cannot_report_fault_or_edit_equipment (maintenance.tests.test_views.AuthorizationViewTests.test_technician_cannot_report_fault_or_edit_equipment) ... ok
+test_technician_cannot_work_on_someone_elses_order (maintenance.tests.test_views.AuthorizationViewTests.test_technician_cannot_work_on_someone_elses_order) ... ok
+test_fault_to_closure_over_http (maintenance.tests.test_views.EndToEndWorkflowTests.test_fault_to_closure_over_http) ... ok
+test_assign_form_errors_are_shown (maintenance.tests.test_views.InvalidInputViewTests.test_assign_form_errors_are_shown) ... ok
+test_completion_without_report_fields_is_rejected (maintenance.tests.test_views.InvalidInputViewTests.test_completion_without_report_fields_is_rejected) ... ok
+test_invalid_photo_is_rejected_by_view (maintenance.tests.test_views.InvalidInputViewTests.test_invalid_photo_is_rejected_by_view) ... ok
+test_invalid_transition_shows_error_and_keeps_status (maintenance.tests.test_views.InvalidInputViewTests.test_invalid_transition_shows_error_and_keeps_status) ... ok
+test_unknown_work_order_returns_404 (maintenance.tests.test_views.InvalidInputViewTests.test_unknown_work_order_returns_404) ... ok
+test_fault_report_with_photo (maintenance.tests.test_views.ViewTests.test_fault_report_with_photo) ... ok
+test_login_required (maintenance.tests.test_views.ViewTests.test_login_required) ... ok
+test_operator_cannot_assign_or_manage_equipment (maintenance.tests.test_views.ViewTests.test_operator_cannot_assign_or_manage_equipment) ... ok
+test_operator_reports_fault_via_form (maintenance.tests.test_views.ViewTests.test_operator_reports_fault_via_form) ... ok
+test_pages_render_for_each_role (maintenance.tests.test_views.ViewTests.test_pages_render_for_each_role) ... ok
+test_supervisor_assigns_via_form (maintenance.tests.test_views.ViewTests.test_supervisor_assigns_via_form) ... ok
+test_production_settings_load_with_secret_key (maintenance.tests.test_settings.ProductionSettingsTests.test_production_settings_load_with_secret_key) ... ok
+test_secret_key_required_when_debug_off (maintenance.tests.test_settings.ProductionSettingsTests.test_secret_key_required_when_debug_off) ... ok
+
+----------------------------------------------------------------------
+Ran 64 tests in 12.178s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
