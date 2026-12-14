@@ -26,12 +26,21 @@ class FaultReportForm(forms.ModelForm):
         self.fields["equipment"].empty_label = "Makine seçin"
         self.fields["equipment"].queryset = Equipment.objects.order_by("code")
         self.fields["photo"].help_text = f"İsteğe bağlı. JPG/PNG, en fazla {settings.MAX_PHOTO_MB} MB."
-        self.fields["photo"].widget.attrs["accept"] = "image/*"
+        self.fields["photo"].widget.attrs["accept"] = "image/jpeg,image/png"
 
     def clean_photo(self):
+        """Boyutu, uzantıyı ve dosyanın gerçek içeriğini (Pillow ile okunan biçim) kontrol eder."""
         photo = self.cleaned_data.get("photo")
-        if photo and photo.size > settings.MAX_PHOTO_MB * 1024 * 1024:
+        if not photo:
+            return photo
+        if photo.size > settings.MAX_PHOTO_MB * 1024 * 1024:
             raise forms.ValidationError(f"Fotoğraf en fazla {settings.MAX_PHOTO_MB} MB olabilir.")
+        # ImageField dosyayı Pillow ile açtığında biçimi photo.image.format içine yazar.
+        image_format = getattr(getattr(photo, "image", None), "format", None)
+        extension = photo.name.rsplit(".", 1)[-1].lower() if "." in photo.name else ""
+        allowed = settings.ALLOWED_PHOTO_FORMATS
+        if image_format not in allowed or extension not in allowed[image_format]:
+            raise forms.ValidationError("Yalnızca JPG veya PNG fotoğraf yüklenebilir.")
         return photo
 
 
