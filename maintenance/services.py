@@ -4,7 +4,8 @@ Bir iş emrinin durumu yalnızca bu modüldeki fonksiyonlarla değiştirilir.
 Her fonksiyon:
   * kullanıcının rolünü ve geçişin geçerliliğini kontrol eder,
   * değişikliği kim/ne zaman bilgisiyle StatusChange olarak kaydeder,
-  * ilgili makinenin durumunu (Çalışıyor / Bakımda / Arızalı) yeniden hesaplar.
+  * ilgili makinenin durumunu (Çalışıyor / Bakımda / Arızalı) yeniden hesaplar,
+  * önemli olayları events.publish ile yayınlar (bildirimler notifications.py'dedir).
 Böylece acil onarımlar, planlı bakımlar ve makine kullanılabilirliği her zaman
 birbiriyle tutarlı kalır.
 """
@@ -16,7 +17,8 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from .models import Equipment, Notification, PartUsage, StatusChange, User, WorkOrder
+from .events import WorkOrderEvent, publish
+from .models import Equipment, PartUsage, StatusChange, User, WorkOrder
 
 S = WorkOrder.Status
 Role = User.Role
@@ -70,16 +72,6 @@ def _move(work_order, new_status, user, note=""):
     _record(work_order, old, new_status, user, note)
 
 
-def _notify(users, message, work_order=None):
-    Notification.objects.bulk_create(
-        [Notification(user=u, message=message, work_order=work_order) for u in users]
-    )
-
-
-def _supervisors():
-    return User.objects.filter(role=Role.SUPERVISOR, is_active=True)
-
-
 def due_date_for(priority, start=None):
     start = start or timezone.localdate()
     return start + timedelta(days=WorkOrder.PRIORITY_DUE_DAYS[priority])
@@ -131,7 +123,7 @@ def report_fault(user, equipment, title, description, production_impact, photo=N
     )
     _record(wo, "", S.OPEN, user, "Arıza bildirildi.")
     refresh_equipment_status(equipment)
-    _notify(_supervisors(), f"Yeni arıza bildirimi: {equipment.code} - {title}", wo)
+    publish(WorkOrderEvent.REPORTED, wo, user)
     return wo
 
 
@@ -162,9 +154,7 @@ def assign(user, work_order, technician, priority, due_date=None, note=""):
     wo.save()
     refresh_equipment_status(wo.equipment)
 
-    _notify([technician], f"Size iş atandı: {wo.number} {wo.equipment.code} ({priority.label})", wo)
-    if previous_tech and previous_tech != technician:
-        _notify([previous_tech], f"{wo.number} başka bir teknisyene devredildi.", wo)
+    publish(WorkOrderEvent.ASSIGNED, wo, user, previous_assignee=previous_tech)
     return wo
 
 
@@ -188,8 +178,7 @@ def change_priority(user, work_order, priority, note=""):
         f"Öncelik değişti: {old_label} → {priority.label}. {note}".strip(),
     )
     refresh_equipment_status(wo.equipment)
-    if wo.assigned_to:
-        _notify([wo.assigned_to], f"{wo.number} önceliği {priority.label} oldu.", wo)
+    publish(WorkOrderEvent.PRIORITY_CHANGED, wo, user)
     return wo
 
 
@@ -218,8 +207,7 @@ def reopen(user, work_order, note):
     wo.closed_at = None
     wo.save()
     refresh_equipment_status(wo.equipment)
-    if wo.assigned_to:
-        _notify([wo.assigned_to], f"{wo.number} yeniden açıldı: {note}", wo)
+    publish(WorkOrderEvent.REOPENED, wo, user, note=note)
     return wo
 
 
@@ -289,7 +277,7 @@ def complete(user, work_order, findings, actions_taken, completion_notes):
         eq.save(update_fields=["last_service_date", "next_service_date"])
 
     refresh_equipment_status(wo.equipment)
-    _notify(_supervisors(), f"{wo.number} tamamlandı, onayınızı bekliyor.", wo)
+    publish(WorkOrderEvent.COMPLETED, wo, user)
     return wo
 
 
@@ -314,7 +302,6 @@ def generate_due_maintenance(today=None):
         .exclude(pk__in=pending)
     )
     created = []
-    supervisors = list(_supervisors())
     for eq in due:
         wo = WorkOrder.objects.create(
             equipment=eq,
@@ -325,11 +312,7 @@ def generate_due_maintenance(today=None):
             due_date=eq.next_service_date,
         )
         _record(wo, "", S.OPEN, None, "Planlı bakım görevi sistem tarafından oluşturuldu.")
-        _notify(
-            supervisors,
-            f"Planlı bakım hatırlatması: {eq.code} bakım tarihi {eq.next_service_date:%d.%m.%Y}",
-            wo,
-        )
+        publish(WorkOrderEvent.MAINTENANCE_DUE, wo)
         created.append(wo)
     return created
 
