@@ -259,7 +259,26 @@ class NotificationObserverTests(BaseTestCase):
         self.assertIn(f"{wo.number} tamamlandı, onayınızı bekliyor.", self.messages_for(self.sup))
         services.reopen(self.sup, wo, "Tekrarladı")
         self.assertIn(f"{wo.number} yeniden açıldı: Tekrarladı", self.messages_for(self.tech))
+
+    def test_reporting_operator_is_told_when_fault_is_assigned_and_fixed(self):
+        wo = self.report()
         self.assertEqual(self.messages_for(self.operator), [])
+        wo = services.assign(self.sup, wo, self.tech, P.HIGH)
+        wo = services.assign(self.sup, wo, self.tech2, P.HIGH)  # devretme operatöre tekrar bildirilmez
+        wo = services.start_work(self.tech2, wo)
+        services.complete(self.tech2, wo, "a", "b", "c")
+        self.assertCountEqual(self.messages_for(self.operator), [
+            f"Bildirdiğiniz arıza {wo.number} incelendi ve bir teknisyene atandı.",
+            f"Bildirdiğiniz arıza {wo.number} giderildi.",
+        ])
+
+    def test_no_operator_message_for_supervisor_reports_and_planned_maintenance(self):
+        wo = services.report_fault(self.sup, self.eq, "Kaçak", "Yağ kaçağı", Impact.NONE)
+        self.full_cycle_to_completed(wo)
+        pm = services.generate_due_maintenance(today=self.eq.next_service_date)[0]
+        self.full_cycle_to_completed(pm)
+        self.assertEqual(self.messages_for(self.operator), [])
+        self.assertFalse(Notification.objects.filter(message__startswith="Bildirdiğiniz").exists())
 
     def test_additional_observer_receives_events_without_service_changes(self):
         from maintenance.events import work_order_event

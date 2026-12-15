@@ -22,6 +22,14 @@ def _send(users, message, work_order):
     )
 
 
+def reporting_operator(wo):
+    """Arızayı bildiren operatör (planlı bakımda ve süpervizör bildiriminde yok)."""
+    user = wo.reported_by
+    if user and user.role == User.Role.OPERATOR and user.is_active:
+        return [user]
+    return []
+
+
 def _reported(wo, **_):
     yield supervisors(), f"Yeni arıza bildirimi: {wo.equipment.code} - {wo.title}"
 
@@ -32,6 +40,8 @@ def _assigned(wo, previous_assignee=None, **_):
     )
     if previous_assignee and previous_assignee != wo.assigned_to:
         yield [previous_assignee], f"{wo.number} başka bir teknisyene devredildi."
+    if previous_assignee is None:
+        yield reporting_operator(wo), f"Bildirdiğiniz arıza {wo.number} incelendi ve bir teknisyene atandı."
 
 
 def _priority_changed(wo, **_):
@@ -41,6 +51,7 @@ def _priority_changed(wo, **_):
 
 def _completed(wo, **_):
     yield supervisors(), f"{wo.number} tamamlandı, onayınızı bekliyor."
+    yield reporting_operator(wo), f"Bildirdiğiniz arıza {wo.number} giderildi."
 
 
 def _reopened(wo, note="", **_):
