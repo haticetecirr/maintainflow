@@ -201,3 +201,45 @@ class EndToEndWorkflowTests(BaseTestCase):
             list(wo.history.values_list("to_status", flat=True)),
             [S.OPEN, S.ASSIGNED, S.IN_PROGRESS, S.COMPLETED, S.CLOSED],
         )
+
+
+class StakeholderRequirementViewTests(BaseTestCase):
+    """Paydaş gereksinimleri SR-15, SR-22, SR-23: ekranın içeriği de doğrulanır."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.operator)
+
+    def test_equipment_detail_shows_open_work_and_repair_history_with_parts(self):
+        done = self.full_cycle_to_completed(self.report())
+        repaired = services.start_work(self.tech, services.assign(self.sup, self.report(), self.tech, P.LOW))
+        services.add_part(self.tech, repaired, "Rulman 6204", 2)
+        services.complete(self.tech, repaired, "Aşınma", "Rulman değişti", "Test edildi")
+        services.close(self.sup, repaired)
+        open_wo = self.report()
+
+        resp = self.client.get(reverse("equipment_detail", args=[self.eq.pk]))
+        self.assertEqual([o.pk for o in resp.context["active_orders"]], [open_wo.pk])
+        self.assertCountEqual([o.pk for o in resp.context["history"]], [done.pk, repaired.pk])
+        self.assertEqual(resp.context["failure_count"], 3)
+        self.assertContains(resp, "Rulman 6204 ×2")
+        self.assertContains(resp, open_wo.number)
+
+    def test_equipment_list_shows_active_work_order_count(self):
+        self.report()
+        self.full_cycle_to_completed(self.report())
+        other = Equipment.objects.create(
+            code="PRS-01", name="Pres", category=self.category, location="Hol B", service_interval_days=30,
+        )
+        resp = self.client.get(reverse("equipment_list"))
+        counts = {eq.code: eq.active_count for eq in resp.context["items"]}
+        self.assertEqual(counts, {"CNC-01": 1, other.code: 0})
+
+    def test_fault_report_is_one_short_form_with_optional_photo(self):
+        resp = self.client.get(reverse("report_fault"), {"equipment": self.eq.pk})
+        form = resp.context["form"]
+        self.assertEqual(list(form.fields), ["equipment", "title", "description", "production_impact", "photo"])
+        self.assertEqual({n for n, f in form.fields.items() if f.required},
+                         {"equipment", "title", "description", "production_impact"})
+        self.assertEqual(str(form.initial["equipment"]), str(self.eq.pk))
+        self.assertContains(resp, 'accept="image/jpeg,image/png"')
